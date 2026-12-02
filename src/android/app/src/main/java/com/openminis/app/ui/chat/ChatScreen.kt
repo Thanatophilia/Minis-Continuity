@@ -1010,6 +1010,8 @@ fun ChatScreen(
     var showThinkingLevelSheet by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
     var showChatMenu by remember { mutableStateOf(false) }
+    // 2026-12-02: opt-in response counting; automatic successor creation is not wired yet.
+    val nativeContinuityStatus by viewModel.nativeContinuityStatus.collectAsState()
     // [T-speed-tier] The "Speed ›" submenu, opened from the chat menu.
     var showSpeedMenu by remember { mutableStateOf(false) }
     var showSkillsSheet by remember { mutableStateOf(false) }
@@ -3422,6 +3424,12 @@ fun ChatScreen(
                                 leadingIcon = {
                                     MenuItemIcon(MinisIcons.SquareAndPencil)
                                 },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(nativeContinuityStatus) },
+                                onClick = { showChatMenu = false; viewModel.toggleNativeContinuity() },
+                                enabled = !viewModel.isHelper && messages.isNotEmpty(),
+                                leadingIcon = { MenuItemIcon(Icons.Outlined.History) },
                             )
                             // [T-multi-select-share] Share Chat… beside New Chat (iOS
                             // groups them), disabled while the chat has nothing to share.

@@ -709,6 +709,69 @@ class ChatViewModel(
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
 
+    // 2026-12-02: the host policy/store owns rotation state; this is a
+    // read-through projection for the menu, never a second policy ledger.
+    private val _nativeContinuityCount = MutableStateFlow(0)
+    val nativeContinuityCount: StateFlow<Int> = _nativeContinuityCount.asStateFlow()
+    private val _nativeContinuityEnabled = MutableStateFlow(false)
+    val nativeContinuityEnabled: StateFlow<Boolean> = _nativeContinuityEnabled.asStateFlow()
+    val nativeContinuityStatus: StateFlow<String> = combine(_nativeContinuityCount, _nativeContinuityEnabled) { count, enabled ->
+        NativeContinuityPolicy.status(enabled, count.toLong())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, "90步计数已关闭 · 0/90")
+    private fun publishNativeContinuityState(state: com.openminis.app.continuity.AgentStepRotationState) {
+        _nativeContinuityCount.value = state.completedResponses.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        _nativeContinuityEnabled.value = state.enabled
+    }
+
+    private suspend fun recordNativeResponse(sessionId: String, sequence: Long, persistedId: String?) {
+        if (isHelper || sequence <= 0L || persistedId.isNullOrBlank()) return
+        try {
+            val state = withContext(Dispatchers.IO) {
+                NativeContinuityCounter(context, sessionId).record(
+                    com.openminis.app.continuity.ModelResponseCompletion(
+                        persistedId, sequence, com.openminis.app.continuity.ResponseOutcome.COMPLETED,
+                    ),
+                )
+            }
+            withContext(Dispatchers.Main) { publishNativeContinuityState(state) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            AppLogger.warning(TAG, "Continuity response count failed closed: ${failure.message}")
+        }
+    }
+
+    private suspend fun refreshNativeContinuity() {
+        if (isHelper) return
+        try {
+            val state = withContext(Dispatchers.IO) { NativeContinuityCounter(context, activeSessionId).state() }
+            publishNativeContinuityState(state)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            AppLogger.warning(TAG, "Continuity state read failed closed: ${failure.message}")
+        }
+    }
+
+    private var nativeContinuityToggleJob: Job? = null
+    fun toggleNativeContinuity() {
+        if (isHelper || realSessionId.isEmpty() || nativeContinuityToggleJob?.isActive == true) return
+        val targetSessionId = activeSessionId
+        nativeContinuityToggleJob = viewModelScope.launch {
+            try {
+                val state = withContext(Dispatchers.IO) {
+                    val store = NativeContinuityCounter(context, targetSessionId)
+                    store.configure(!store.state().enabled)
+                }
+                publishNativeContinuityState(state)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                AppLogger.warning(TAG, "Native continuity toggle failed closed: ${failure.message}")
+            }
+        }
+    }
+
     // ── Long-session window cap ────────────────────────────────────────
     //
     // [T-android-larky-longsession-followup] On sessions with hundreds of
@@ -6382,6 +6445,7 @@ class ChatViewModel(
             return null
         }
         return viewModelScope.launch {
+            refreshNativeContinuity()
             // [T-HANG-DIAG] timing markers to localise where session entry
             // stalls. Sentinel-tagged so a single grep -v can strip them
             // when this diagnostic is removed. Declared OUTSIDE the try
@@ -11744,6 +11808,8 @@ class ChatViewModel(
             // callbackFlow wraps throws into CancellationException(cause=LLMError),
             // so we catch at collect level and unwrap.
             var collectDone = false
+            var invocationSequence = 0L
+            var invocationSessionId = activeSessionId
             var retryAttempt = 0  // per-turn auto-retry counter (resets on each new turn)
             // [T-callback-queued-reminder] The reminder this turn's request
             // carries, kept across its retries so every attempt sends the same
@@ -11913,6 +11979,21 @@ class ChatViewModel(
                                 requestMessages = withReminder
                             }
                         }
+                        // Allocate even while disabled: enabling captures the in-flight baseline.
+                        // Never let an optional counter failure block ordinary chat.
+                        invocationSessionId = activeSessionId
+                        invocationSequence = if (!isHelper) try {
+                            withContext(Dispatchers.IO) {
+                                NativeContinuityCounter(context, invocationSessionId).allocateSequence()
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            AppLogger.warning(TAG, "Continuity ordinal allocation failed closed: ${failure.message}")
+                            0L
+                        } else 0L
+                        // A retried attempt must not inherit a previous terminal event.
+                        turnFinishReason = null
                         currentProvider.streamMessage(
                             requestMessages,
                             loopSystemPrompt, dynamicMaxTokens(currentProvider, dispatchInputTokens),
@@ -12922,7 +13003,13 @@ class ChatViewModel(
                 }
                 val turnParts = buildTurnParts(allToolBlocks, turnStartBlockIndex, toolInputMap)
                 val blockMeta = allToolBlocks.filter { it.kind == "tool_use" }.associateBy { it.id }
-                persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
+                val terminalDbId = persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
+                if (NativeContinuityPolicy.completedResponse(
+                        turnFinishReason,
+                        EmptyTurnRecovery.turnHasText(turnText, allToolBlocks, turnStartBlockIndex),
+                        hasTools = false,
+                    )
+                ) recordNativeResponse(invocationSessionId, invocationSequence, terminalDbId)
                 // [T-error-persist-android] Empty-response hint: the model ended a
                 // turn (finish=stop/end_turn) with no visible text anywhere in the
                 // reply and no tool blocks — the user just sees a blank bubble.
@@ -13835,6 +13922,10 @@ class ChatViewModel(
             val blockMeta = allToolBlocks.filter { it.kind == "tool_use" }.associateBy { it.id }
             val assistantDbId = persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
             if (assistantDbId != null) {
+                if (NativeContinuityPolicy.completedResponse(
+                        turnFinishReason, hasText = turnText.isNotBlank(), hasTools = toolCalls.isNotEmpty(),
+                    )
+                ) recordNativeResponse(invocationSessionId, invocationSequence, assistantDbId)
                 val lastIdx = agentHistory.indexOfLast { it.role == LLMMessage.Role.ASSISTANT && it.dbMessageId == null }
                 if (lastIdx >= 0) {
                     agentHistory[lastIdx] = agentHistory[lastIdx].copy(dbMessageId = assistantDbId)
