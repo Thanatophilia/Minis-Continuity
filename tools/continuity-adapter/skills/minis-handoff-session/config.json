@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "step_threshold": 90,
+  "step_metric": "assistant_message_with_tool_calls",
+  "checkpoint_mode": "cooperative_skill_only",
+  "dispatch_delay_seconds": 90,
+  "cooldown_seconds": 600,
+  "max_dispatches_per_30min": 3,
+  "archive_original_session": false,
+  "request_context_rewrite": false,
+  "cloud_calls": false,
+  "max_export_messages": 20000,
+  "max_export_bytes": 52428800
+}

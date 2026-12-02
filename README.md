@@ -1,5 +1,12 @@
 # OpenMinis
 
+> **Unofficial Minis-Continuity fork — modified starting 2026-12-02.**
+> Tracks manual continuity tooling and work on native Android 90-model-response
+> session handoff. This is not an official OpenMinis release. See
+> [fork scope and GPLv3 obligations](docs/CONTINUITY_FORK.md) and
+> [verified progress](docs/CONTINUITY_PROGRESS.md). Official download links below
+> refer to upstream, not to this fork.
+
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS%20%7C%20Android-lightgrey.svg)](#beta-programme)
 
