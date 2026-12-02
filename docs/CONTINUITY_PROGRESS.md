@@ -9,4 +9,17 @@
 - 原生模型响应计数、持久化状态机、宿主接入及 CI 正在开发，不应视为已完工。
 - 未构建 APK，未安装或修改当前 Minis；未更改账户、模型、提供商或配置。
 
+## 2026-12-02：原生基础状态机
+
+新增 `continuity/AgentStepRotation.kt` 与 `SharedPreferencesAgentStepRotationRepository.kt`：
+
+- 默认关闭；默认阈值 90；开启时捕获已分配请求序号，历史和开启前已在途响应不补计。
+- 持久化请求序号分配、成功响应计数、有界事件去重及高水位，支持重启恢复。
+- 达阈值只设 pending；安全边界包括队列、工具、子 Agent、userAsk、正常结束状态。
+- 确定性后继 ID、PREPARED/CREATED 阶段；创建失败和落盘失败不假装交接成功。
+- 34 项原生 JUnit 用例已编写；实际远端测试结果待 CI 确认，不能仅据用例数量宣称通过。
+- 新增 `Continuity regression`：手动适配 Python 测试、独立 Kotlin/真实 Android 接口编译及 JUnit；可手动选择完整宿主 Kotlin 编译（需要真实 Go/rclone 绑定）。
+- 本地 JVM 启动受 Android/PRoot 可执行内存限制，`java -version` 和 `java -Xint -version` 均失败；不在本地伪造 JVM 测试成功。
+- 此阶段状态机不自行创建/切换聊天，宿主计数接入另行提交。
+
 后续结果须记明实际执行的验证，不以源码阅读、提交或纯策略测试代替完整应用测试。
