@@ -27,11 +27,17 @@ ARTIFACTS = {
 
 def download(url, destination, expected):
     if not destination.is_file() or hashlib.sha256(destination.read_bytes()).hexdigest() != expected:
-        with urllib.request.urlopen(url, timeout=90) as response:
-            data = response.read()
+        # A first CDN request may transiently return 404/5xx. Retry downloads,
+        # never a checksum mismatch; curl owns bounded backoff inside this script.
+        temporary = destination.with_suffix(destination.suffix + '.part')
+        subprocess.run(['curl', '--fail', '--location', '--silent', '--show-error',
+                        '--retry', '4', '--retry-all-errors', '--retry-delay', '2',
+                        '--max-time', '120', url, '-o', str(temporary)], check=True)
+        data = temporary.read_bytes()
         if hashlib.sha256(data).hexdigest() != expected:
+            temporary.unlink()
             raise SystemExit(f'Checksum mismatch: {destination.name}')
-        destination.write_bytes(data)
+        temporary.replace(destination)
     return destination
 
 
