@@ -10,8 +10,15 @@ package com.openminis.app.tools
  * before them still start together.
  */
 object BatchToolOrder {
-    val WRITERS: Set<String> = setOf("shell_execute", FileWriteTool.NAME, FileEditTool.NAME)
-    val READERS: Set<String> = setOf(ReadImageTool.NAME, FileReadTool.NAME)
+    val WRITERS: Set<String> = setOf(
+        "shell_execute", FileWriteTool.NAME, FileEditTool.NAME,
+        "vision_crop", "vision_pixel_diff",
+    )
+    val READERS: Set<String> = setOf(
+        ReadImageTool.NAME, FileReadTool.NAME,
+        "vision_crop", "vision_pixel_diff", "vision_colors",
+        "vision_ground", "vision_ocr", "vision_long_screenshot_ocr",
+    )
 
     /** Indices of the writers the call at [index] must wait for (empty unless it is a reader). */
     fun writersBefore(index: Int, names: List<String>): List<Int> {

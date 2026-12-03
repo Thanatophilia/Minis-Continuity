@@ -852,7 +852,7 @@ private fun ToolPreviewThumbnail(
                 }
             }
 
-            "read_image" -> {
+            "read_image", "vision_crop", "vision_pixel_diff" -> {
                 // [T-android-read-image-preview] Show the read image as a
                 // thumbnail (parity with iOS ToolCapsuleView .readImageTool and
                 // with the browser_use case below). Pre-fix read_image fell into

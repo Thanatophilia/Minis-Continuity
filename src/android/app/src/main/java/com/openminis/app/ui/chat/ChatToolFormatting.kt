@@ -59,7 +59,8 @@ internal fun toolAccentColor(toolName: String): Color = when (toolName) {
     "file_write" -> Color(0xFF007AFF)
     "file_edit" -> Color(0xFFFF9500)
     "browser_use" -> Color(0xFF007AFF)
-    "read_image" -> Color(0xFFAF52DE)
+    "read_image", "vision_crop", "vision_pixel_diff", "vision_colors",
+    "vision_ground", "vision_ocr", "vision_long_screenshot_ocr" -> Color(0xFFAF52DE)
     "memory_write", "memory_get" -> Color(0xFFFF2D55)
     "web_search" -> Color(0xFF32ADE6)    // iOS: .cyan for search
     // [T-sub-agents-v1] Current name + the pre-rename one still in shipped transcripts.
@@ -74,7 +75,8 @@ internal fun toolIconFor(toolName: String) = when (toolName) {
     "file_write" -> Icons.AutoMirrored.Filled.NoteAdd   // iOS: doc.text.fill (filled variant)
     "file_edit" -> Icons.Default.EditNote             // iOS: square.and.pencil
     "browser_use" -> Icons.Default.Language            // iOS: globe
-    "read_image" -> Icons.Default.Image                // iOS: photo
+    "read_image", "vision_crop", "vision_pixel_diff", "vision_colors",
+    "vision_ground", "vision_ocr", "vision_long_screenshot_ocr" -> Icons.Default.Image                // iOS: photo
     "memory_write", "memory_get" -> Icons.Default.Psychology // iOS: brain.head.profile
     "web_search" -> Icons.Default.Search               // iOS: magnifyingglass
     "subagent_task", "delegate_task", "agent_status" -> Icons.Default.Groups  // iOS: person.2.wave.2
@@ -94,7 +96,8 @@ internal fun toolIconResFor(toolName: String?): Int = when (toolName) {
     "file_write" -> R.drawable.ic_tool_note_add
     "file_edit" -> R.drawable.ic_tool_edit_note
     "browser_use" -> R.drawable.ic_tool_globe
-    "read_image" -> R.drawable.ic_tool_image
+    "read_image", "vision_crop", "vision_pixel_diff", "vision_colors",
+    "vision_ground", "vision_ocr", "vision_long_screenshot_ocr" -> R.drawable.ic_tool_image
     "memory_write", "memory_get" -> R.drawable.ic_tool_psychology
     "web_search" -> R.drawable.ic_tool_search
     "subagent_task", "delegate_task", "agent_status" -> R.drawable.ic_tool_groups
@@ -110,7 +113,8 @@ internal fun toolAccentColorInt(toolName: String?): Int = when (toolName) {
     "file_write" -> 0xFF007AFF.toInt()
     "file_edit" -> 0xFFFF9500.toInt()
     "browser_use" -> 0xFF007AFF.toInt()
-    "read_image" -> 0xFFAF52DE.toInt()
+    "read_image", "vision_crop", "vision_pixel_diff", "vision_colors",
+    "vision_ground", "vision_ocr", "vision_long_screenshot_ocr" -> 0xFFAF52DE.toInt()
     "memory_write", "memory_get" -> 0xFFFF2D55.toInt()
     "web_search" -> 0xFF32ADE6.toInt()
     "subagent_task", "delegate_task", "agent_status" -> 0xFFAF52DE.toInt()

@@ -55,6 +55,11 @@ object AgentTools {
         add(FileReadTool.definition())
         add(FileWriteTool.definition())
         add(FileEditTool.definition())
+        // Local pixel tools never call a model or send data over the network.
+        addAll(VisionImageTool.definitions())
+        // Evidence tools use ONLY the user's configured Vision Group. A native
+        // main model without a group can continue using read_image directly.
+        if (visionGroupConfigured) addAll(VisionEvidenceTool.definitions())
         if (supportsImageInput || visionGroupConfigured) {
             add(ReadImageTool.definition())
         }

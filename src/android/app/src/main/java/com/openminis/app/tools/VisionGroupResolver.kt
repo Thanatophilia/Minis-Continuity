@@ -8,6 +8,7 @@ import com.openminis.app.data.model.hasImageInput
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.provider.ProviderFactory
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -281,8 +282,13 @@ object VisionGroupResolver {
                 }
                 return VisionResult.Success(trimmed, name, failures.toList())
             } catch (e: TimeoutCancellationException) {
+                // A nested per-provider timeout permits fallback; cancellation
+                // of the caller (including its whole-tool deadline) must not.
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 failures.add(name to "timed out after ${PER_ATTEMPT_TIMEOUT_MS / 1000}s")
                 android.util.Log.w("VisionGroup", "[Vision] candidate ${idx + 1} (${entry.model.id}) timed out — trying next")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val reason = e.message ?: e.toString()
                 failures.add(name to reason)
